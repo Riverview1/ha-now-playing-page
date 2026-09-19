@@ -1,0 +1,19 @@
+﻿# Overview dashboard -> a new view. Panel mode is required: the card sizes
+# itself to the viewport and assumes it is the only thing on the page.
+- title: Now Playing
+  path: nowplaying
+  icon: mdi:play-circle-outline
+  type: panel
+  cards:
+    - type: custom:now-playing-card
+      # Where the photo begins dissolving into the lyrics, as a % across the
+      # photo. Lower = a wider, softer fade that eats more of the picture.
+      fade_start: 84
+      # Everything below is optional - these are the defaults.
+      # source_sensor: sensor.active_media_player
+      # spotifyplus: media_player.home_spotifyplus
+      # photo_width: 74
+      # lyrics_align: right
+      # slide_seconds: 25
+      # fade_seconds: 2.5
+      # fanart_key: ''

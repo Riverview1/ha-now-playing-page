@@ -1,0 +1,4 @@
+# These files are copied onto Home Assistant, which is Linux. Keep LF in the
+# repo and in working copies so a Windows checkout cannot introduce CRLF.
+* text=auto eol=lf
+*.png binary

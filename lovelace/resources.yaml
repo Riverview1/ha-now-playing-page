@@ -1,0 +1,7 @@
+﻿# Settings -> Dashboards -> three-dot menu -> Resources, as JavaScript Module.
+# The ?v= is a cache-buster, NOT a version of the card: bump it after every
+# edit or browsers keep serving the file they already have.
+- url: /local/lyrics-card.js?v=1
+  type: module
+- url: /local/now-playing-card.js?v=1
+  type: module
