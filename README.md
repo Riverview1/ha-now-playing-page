@@ -209,7 +209,7 @@ Play a song, then look for these, in this order:
 | --- | --- |
 | The album art filling the left side | Go to **Troubleshooting**, first row |
 | Track title, artist and album, bottom left | The card cannot find your player - Step 7 |
-| A moving progress bar | Your player does not report position; harmless |
+| A moving progress bar | Your player does not report position or track length; harmless. Casting from Navidrome? See Step 9 |
 | Lyrics on the right, highlighting line by line | See **Troubleshooting**, third row |
 | The photo changing every 25 seconds | Only album art was found for this artist - normal for some |
 
@@ -255,6 +255,35 @@ fanart_key: paste-your-key-here
 > Your key sits in your dashboard config, which anyone who can log into your Home
 > Assistant can read. That is fine for a free read-only image key. Do not reuse a
 > password there.
+
+---
+
+## Step 9 - Progress bar for Navidrome streams (optional)
+
+**Skip this unless you cast from Navidrome** with an app such as Symfonium and the
+progress bar stays empty. Some of those streams never tell Home Assistant how long the
+track is. The card can ask Navidrome instead, but it needs this command to do it.
+
+1. Open `configuration.yaml`, in the same `config` folder you used in Step 1.
+2. Paste this at the bottom, replacing `YOUR-NAVIDROME-ADDRESS:4533` with your own
+   server. If you already have a `rest_command:` section, add only the part below that
+   first line to it.
+
+```yaml
+rest_command:
+  navidrome_song:
+    url: >-
+      http://YOUR-NAVIDROME-ADDRESS:4533/rest/getSong.view?id={{ id | urlencode }}&u={{ u | urlencode }}&t={{ t | urlencode }}&s={{ s | urlencode }}&v={{ v | urlencode }}&c={{ c | urlencode }}&f=json
+```
+
+3. Save the file and restart Home Assistant.
+
+**Keep the name `navidrome_song` exactly as it is**, and leave everything in `{{ }}`
+alone. The card fills those in from the stream that is playing, so you do not type a
+username or password here.
+
+> If a lookup fails, the card does not try that track again until you reload the page.
+> Reload after changing this command.
 
 ---
 
