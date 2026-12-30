@@ -739,7 +739,10 @@ class LyricsCard extends HTMLElement {
 
   _renderHeader() {
     const a = this._attrs();
-    const art = a.entity_picture || '';
+    // Plain-http LAN art (cast apps) is blocked as mixed content on phones; HA's proxy copy isn't.
+    const art = (/^http:/i.test(a.entity_picture || '') && a.entity_picture_local)
+      ? a.entity_picture_local
+      : (a.entity_picture || '');
     if (this._artEl.getAttribute('src') !== art) this._artEl.setAttribute('src', art);
     this._artEl.style.visibility = art ? 'visible' : 'hidden';
     this._bgEl.style.backgroundImage = art ? 'url("' + art + '")' : 'none';

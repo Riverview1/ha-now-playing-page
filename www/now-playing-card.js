@@ -146,6 +146,61 @@ class NowPlayingCard extends HTMLElement {
     return id ? this._hass.states[id] : null;
   }
 
+  /* ---------- duration for streams that don't report one ----------
+     Cast speakers playing Symfonium's transcoded Navidrome stream never send a
+     media_duration, and the bar is position / duration, so it sat dead. Navidrome
+     knows the length, and the stream URL already carries working auth (u/t/s), so
+     ask it through the rest_command.navidrome_song service (server-side: no CORS
+     or LAN-route problem on a phone). Cached per track; a failed lookup is cached
+     as 0 so it is not retried every tick. Players that DO report a duration
+     (Spotify) never reach the lookup. */
+  _duration(s) {
+    const a = s && s.attributes;
+    if (!a) return 0;
+    if (a.media_duration) return a.media_duration;
+    let p;
+    try {
+      const u = new URL(a.media_content_id || '');
+      if (!/\/rest\/[^/]+\.view$/.test(u.pathname)) return 0;
+      p = u.searchParams;
+    } catch (e) {
+      return 0;
+    }
+    const id = p.get('mediaId') || p.get('id');
+    if (!id) return 0;
+    this._durCache = this._durCache || new Map();
+    if (this._durCache.has(id)) return this._durCache.get(id) || 0;
+    this._durCache.set(id, 0);
+    this._hass
+      .callWS({
+        type: 'call_service',
+        domain: 'rest_command',
+        service: 'navidrome_song',
+        service_data: {
+          id,
+          u: p.get('u') || '',
+          t: p.get('t') || '',
+          s: p.get('s') || '',
+          v: p.get('v') || '1.13.0',
+          c: p.get('c') || 'Symfonium',
+        },
+        return_response: true,
+      })
+      .then((r) => {
+        const song =
+          r && r.response && r.response.content &&
+          r.response.content['subsonic-response'] &&
+          r.response.content['subsonic-response'].song;
+        const d = song && Number(song.duration);
+        if (d > 0) {
+          this._durCache.set(id, d);
+          this._tick();
+        }
+      })
+      .catch(() => {});
+    return 0;
+  }
+
   /* ---------- images ---------- */
 
   async _loadImages(artist, albumArt) {
@@ -557,7 +612,10 @@ class NowPlayingCard extends HTMLElement {
     const a = s.attributes;
     const title = a.media_title || '';
     const artist = a.media_artist || '';
-    const art = a.entity_picture || a.sp_nowplaying_image_url || '';
+    // Plain-http LAN art (cast apps) is blocked as mixed content on phones; HA's proxy copy isn't.
+    const art = (/^http:/i.test(a.entity_picture || '') && a.entity_picture_local)
+      ? a.entity_picture_local
+      : (a.entity_picture || a.sp_nowplaying_image_url || '');
 
     const sig = [title, artist, art].join('|');
     if (sig !== this._sig) {
@@ -600,7 +658,8 @@ class NowPlayingCard extends HTMLElement {
     const fill = this._root.querySelector('#fill');
     if (!s || !fill) return;
     const a = s.attributes;
-    if (!a.media_duration) {
+    const dur = this._duration(s);
+    if (!dur) {
       fill.style.width = '0%';
       return;
     }
@@ -610,7 +669,7 @@ class NowPlayingCard extends HTMLElement {
 
     // While the finger is down the bar follows the finger, not the clock.
     if (this._scrub !== null && this._scrub !== undefined) {
-      pos = this._scrub * a.media_duration;
+      pos = this._scrub * dur;
     } else if (this._seekHold) {
       // After releasing, HA still reports the OLD position until the player
       // acknowledges the seek, which would snap the bar backwards for a second
@@ -624,10 +683,10 @@ class NowPlayingCard extends HTMLElement {
         pos = this._seekHold.pos + (s.state === 'playing' ? (Date.now() - this._seekHold.at) / 1000 : 0);
       }
     }
-    pos = Math.min(Math.max(pos, 0), a.media_duration);
-    fill.style.width = ((pos / a.media_duration) * 100).toFixed(2) + '%';
+    pos = Math.min(Math.max(pos, 0), dur);
+    fill.style.width = ((pos / dur) * 100).toFixed(2) + '%';
     this._root.querySelector('#now').textContent = this._fmt(pos);
-    this._root.querySelector('#end').textContent = this._fmt(a.media_duration);
+    this._root.querySelector('#end').textContent = this._fmt(dur);
   }
 
   _build() {
@@ -912,7 +971,7 @@ class NowPlayingCard extends HTMLElement {
     bar.addEventListener('pointerdown', (ev) => {
       const s = this._state();
       // Nothing to seek in: no duration, or a player that cannot seek.
-      if (!s || !s.attributes.media_duration || !this._canSeek(s)) return;
+      if (!s || !this._duration(s) || !this._canSeek(s)) return;
       ev.preventDefault();
       bar.setPointerCapture(ev.pointerId);
       bar.classList.add('scrub');
@@ -929,7 +988,7 @@ class NowPlayingCard extends HTMLElement {
     const finish = (ev) => {
       if (this._scrub === null) return;
       const s = this._state();
-      const target = this._scrub * ((s && s.attributes.media_duration) || 0);
+      const target = this._scrub * ((s && this._duration(s)) || 0);
       this._scrub = null;
       bar.classList.remove('scrub');
       if (bar.hasPointerCapture && bar.hasPointerCapture(ev.pointerId))
