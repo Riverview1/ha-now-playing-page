@@ -160,13 +160,19 @@ class NowPlayingCard extends HTMLElement {
     if (a.media_duration) return a.media_duration;
     let p;
     try {
-      const u = new URL(a.media_content_id || '');
-      if (!/\/rest\/[^/]+\.view$/.test(u.pathname)) return 0;
+      let u = new URL(a.media_content_id || '');
+      if (!/\/rest\/[^/]+\.view$/.test(u.pathname)) {
+        // Beacon casts its own stream URL; its cover-art URL carries the same song id and auth.
+        u = new URL(a.entity_picture || '');
+        if (!/\/rest\/getCoverArt\.view$/.test(u.pathname)) return 0;
+      }
       p = u.searchParams;
     } catch (e) {
       return 0;
     }
-    const id = p.get('mediaId') || p.get('id');
+    let id = p.get('mediaId') || p.get('id');
+    const cm = /^mf-([^_]+)_/.exec(id || '');
+    if (cm) id = cm[1];
     if (!id) return 0;
     this._durCache = this._durCache || new Map();
     if (this._durCache.has(id)) return this._durCache.get(id) || 0;
@@ -613,7 +619,8 @@ class NowPlayingCard extends HTMLElement {
     const title = a.media_title || '';
     const artist = a.media_artist || '';
     // Plain-http LAN art (cast apps) is blocked as mixed content on phones; HA's proxy copy isn't.
-    const art = (/^http:/i.test(a.entity_picture || '') && a.entity_picture_local)
+    // Beacon's Navidrome cover URL also fails in the browser; the proxy copy loads.
+    const art = ((/^http:/i.test(a.entity_picture || '') || /\/rest\/getCoverArt\.view/.test(a.entity_picture || '')) && a.entity_picture_local)
       ? a.entity_picture_local
       : (a.entity_picture || a.sp_nowplaying_image_url || '');
 
