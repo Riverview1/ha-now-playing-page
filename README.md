@@ -147,8 +147,7 @@ http://YOUR-HA-ADDRESS:8123/config/helpers
 4. In **Name**, type exactly: `Active media player`
 5. In **State template**, paste this:
 
-```
-jinja
+```jinja
 {{ states.media_player
    | selectattr('state','eq','playing')
    | map(attribute='entity_id') | first | default('') }}
@@ -189,8 +188,7 @@ This creates `sensor.active_media_player`, which is what the card looks for by d
 2. Scroll to the very bottom of the list and choose **Manual**.
 3. Delete whatever is in the box and paste this:
 
-```
-yaml
+```yaml
 type: custom:now-playing-card
 fade_start: 84
 ```
@@ -221,8 +219,7 @@ If the page is blank or stuck on the wrong player, tell the card what to follow.
 the card (pencil -> click the card -> **SHOW CODE EDITOR**) and add whichever lines you
 need:
 
-```
-yaml
+```yaml
 type: custom:now-playing-card
 fade_start: 84
 # Follow one specific player instead of the sensor from Step 3:
@@ -245,8 +242,7 @@ free fanart.tv key gets you the best of them - 1920x1080 shots, sometimes 4K.
 2. Go to your profile and request a **personal API key**.
 3. Edit the card and add the key:
 
-```
-yaml
+```yaml
 type: custom:now-playing-card
 fade_start: 84
 fanart_key: paste-your-key-here
